@@ -173,3 +173,9 @@ fun reapplyAppLanguage() {
 }
 
 actual fun setPageBackground(argb: Int) = Unit
+
+actual val platformName: String = "android"
+
+// The system's configuration, not the app's: the app's locale is switched to the game's language.
+actual fun deviceLanguage(): String =
+    android.content.res.Resources.getSystem().configuration.locales.get(0)?.language.orEmpty()

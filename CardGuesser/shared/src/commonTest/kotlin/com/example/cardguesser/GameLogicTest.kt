@@ -84,18 +84,33 @@ class GameLogicTest {
         round.mark(false) // second answer for the same word is ignored
         val second = round.next()!!
         round.mark(false)
-        round.next()
+        val third = round.next()!!  // on screen, unanswered, when the round ends
         val results = round.finish()
-        assertEquals(listOf(first to true, second to false), results.map { it.entry to it.guessed })
+        assertEquals(listOf(first to true, second to false, third to false), results.map { it.entry to it.guessed })
     }
 
     @Test
-    fun unansweredWordOnScreenIsLeftOut() {
+    fun wordOnScreenAtTheEndCountsAsNotGuessed() {
         val round = GameRound(words, Random(1))
         val answered = round.current!!
         round.mark(true)
-        round.next()
-        assertEquals(listOf(answered), round.finish().map { it.entry })
+        val onScreen = round.next()!!
+        assertEquals(listOf(answered to true, onScreen to false), round.finish().map { it.entry to it.guessed })
+    }
+
+    @Test
+    fun timeRunningOutDuringTheFlashDoesNotCountTheWordTwice() {
+        val round = GameRound(words, Random(1))
+        val answered = round.current!!
+        round.mark(true)  // still flashing: next() hasn't run yet
+        assertEquals(listOf(answered to true), round.finish().map { it.entry to it.guessed })
+    }
+
+    @Test
+    fun finishingTwiceGivesTheSameResults() {
+        val round = GameRound(words, Random(1))
+        assertEquals(round.finish(), round.finish())
+        assertEquals(1, round.answeredCount)
     }
 
     @Test

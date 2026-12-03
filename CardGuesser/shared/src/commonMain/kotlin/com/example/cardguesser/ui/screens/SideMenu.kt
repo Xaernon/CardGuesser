@@ -1,18 +1,15 @@
 package com.example.cardguesser.ui.screens
 
 import cardguesser.shared.generated.resources.theme_graphite
-import cardguesser.shared.generated.resources.theme_sunset
+import cardguesser.shared.generated.resources.theme_sapin
+import cardguesser.shared.generated.resources.theme_noel_rouge
+import cardguesser.shared.generated.resources.theme_pain_epices
 import cardguesser.shared.generated.resources.theme_matcha
 import cardguesser.shared.generated.resources.theme_mocha
 import cardguesser.shared.generated.resources.theme_wine
 import cardguesser.shared.generated.resources.theme_berry
-import cardguesser.shared.generated.resources.theme_ember
 import cardguesser.shared.generated.resources.theme_forest
 import com.example.cardguesser.ui.theme.Palette
-import cardguesser.shared.generated.resources.theme_lavender
-import cardguesser.shared.generated.resources.theme_lime
-import cardguesser.shared.generated.resources.theme_coral
-import cardguesser.shared.generated.resources.theme_sky
 import cardguesser.shared.generated.resources.theme_grape
 import cardguesser.shared.generated.resources.theme_lagoon
 import cardguesser.shared.generated.resources.theme_midnight
@@ -193,17 +190,14 @@ private fun themeName(palette: Palette): String = when (palette.id) {
     "midnight" -> stringResource(Res.string.theme_midnight)
     "lagoon" -> stringResource(Res.string.theme_lagoon)
     "grape" -> stringResource(Res.string.theme_grape)
-    "sky" -> stringResource(Res.string.theme_sky)
-    "coral" -> stringResource(Res.string.theme_coral)
-    "lime" -> stringResource(Res.string.theme_lime)
-    "lavender" -> stringResource(Res.string.theme_lavender)
     "forest" -> stringResource(Res.string.theme_forest)
-    "ember" -> stringResource(Res.string.theme_ember)
     "berry" -> stringResource(Res.string.theme_berry)
     "wine" -> stringResource(Res.string.theme_wine)
     "mocha" -> stringResource(Res.string.theme_mocha)
     "matcha" -> stringResource(Res.string.theme_matcha)
-    "sunset" -> stringResource(Res.string.theme_sunset)
     "graphite" -> stringResource(Res.string.theme_graphite)
+    "sapin" -> stringResource(Res.string.theme_sapin)
+    "noel_rouge" -> stringResource(Res.string.theme_noel_rouge)
+    "pain_epices" -> stringResource(Res.string.theme_pain_epices)
     else -> palette.name
 }

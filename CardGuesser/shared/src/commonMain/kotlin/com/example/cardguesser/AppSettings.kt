@@ -17,7 +17,7 @@ class AppSettings(private val store: SettingsStore) {
     )
         private set
 
-    var imagesEnabled by mutableStateOf(store.getBoolean(KEY_IMAGES, false))
+    var imagesEnabled by mutableStateOf(store.getBoolean(KEY_IMAGES, true))
         private set
 
     var palette by mutableStateOf(Palettes.byId(store.getString(KEY_PALETTE, Palettes.default.id)))

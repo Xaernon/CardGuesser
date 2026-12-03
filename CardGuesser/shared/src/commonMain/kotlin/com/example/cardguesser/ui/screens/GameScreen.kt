@@ -9,6 +9,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import com.example.cardguesser.ui.components.ChristmasDecorations
+import com.example.cardguesser.ui.components.DecorMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -152,6 +156,9 @@ fun GameScreen(
     SideEffect { setPageBackground(background.toArgb()) }
     DisposableEffect(Unit) { onDispose { setPageBackground(palette.background.toArgb()) } }
     Box(Modifier.fillMaxSize().background(background)) {
+        // Christmas themes: a few still decorations, hidden while the screen flashes green or red
+        val decorAlpha by animateFloatAsState(if (flash == null) 1f else 0f)
+        ChristmasDecorations(palette.id, DecorMode.Round, Modifier.graphicsLayer { alpha = decorAlpha })
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp, vertical = 16.dp)) {
             val currentFlash = flash
             when {
@@ -193,7 +200,8 @@ fun GameScreen(
                     CircleButton(
                         Glyph.Cross,
                         stringResource(Res.string.end_round),
-                        onClick = { onExit(round.finish()) },
+                        // Leaving before answering anything has no results worth showing.
+                        onClick = { onExit(if (round.answeredCount == 0) emptyList() else round.finish()) },
                         modifier = Modifier.align(Alignment.TopStart),
                         size = 46.dp,
                         background = palette.surface,

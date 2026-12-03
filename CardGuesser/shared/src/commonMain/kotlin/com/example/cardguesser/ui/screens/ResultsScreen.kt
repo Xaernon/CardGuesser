@@ -50,6 +50,8 @@ import cardguesser.shared.generated.resources.mark_failed
 import cardguesser.shared.generated.resources.mark_guessed
 import cardguesser.shared.generated.resources.no_image
 import cardguesser.shared.generated.resources.play_again
+import cardguesser.shared.generated.resources.report
+import cardguesser.shared.generated.resources.report_open
 import cardguesser.shared.generated.resources.results_empty
 import cardguesser.shared.generated.resources.results_hint
 import cardguesser.shared.generated.resources.results_score
@@ -74,6 +76,7 @@ fun ResultsScreen(
     initialResults: List<WordResult>,
     onPlayAgain: () -> Unit,
     onChangeCategory: () -> Unit,
+    onReport: (List<WordResult>) -> Unit,
 ) {
     val palette = LocalPalette.current
     val results = remember { initialResults.toMutableStateList() }
@@ -110,13 +113,30 @@ fun ResultsScreen(
                 }
             }
             Spacer(Modifier.height(if (compact) 4.dp else 10.dp))
-            AppText(
-                stringResource(Res.string.results_hint),
-                size = if (compact) 12.sp else 13.sp,
-                weight = FontWeight.Medium,
-                color = palette.textMuted,
-                maxLines = if (compact) 1 else Int.MAX_VALUE,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppText(
+                    stringResource(Res.string.results_hint),
+                    modifier = Modifier.weight(1f),
+                    size = if (compact) 12.sp else 13.sp,
+                    weight = FontWeight.Medium,
+                    color = palette.textMuted,
+                    maxLines = if (compact) 1 else Int.MAX_VALUE,
+                )
+                if (results.isNotEmpty()) {
+                    Spacer(Modifier.width(10.dp))
+                    val label = stringResource(Res.string.report_open)
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(palette.surface)
+                            .pressable(onClick = { onReport(results.toList()) })
+                            .semantics { contentDescription = label }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        AppText("⚑ " + stringResource(Res.string.report), size = 13.sp, weight = FontWeight.Bold, color = palette.textMuted, maxLines = 1)
+                    }
+                }
+            }
             Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
 
             if (results.isEmpty()) {

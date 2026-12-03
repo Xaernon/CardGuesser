@@ -1,0 +1,16 @@
+name = "cardguesser-reports"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Created with: npx wrangler d1 create cardguesser-reports  (paste the id it prints below)
+[[d1_databases]]
+binding = "DB"
+database_name = "cardguesser-reports"
+database_id = "fb003105-cbfa-4ba6-adf4-57cb2f32e892"
+
+# Once a day: delete reports older than 90 days and old rate-limit counters
+[triggers]
+crons = ["17 3 * * *"]
+
+# ADMIN_KEY is a secret, set with: npx wrangler secret put ADMIN_KEY

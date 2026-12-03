@@ -102,3 +102,10 @@ actual fun applyAppLanguage(code: String) {
 }
 
 actual fun setPageBackground(argb: Int) = Unit
+
+actual val platformName: String = "ios"
+
+// TODO(iOS): applyAppLanguage stores the game's language in AppleLanguages, which this list then
+//  starts with; read the phone's language before that if it matters.
+actual fun deviceLanguage(): String =
+    (platform.Foundation.NSLocale.preferredLanguages.firstOrNull() as? String).orEmpty()

@@ -30,9 +30,19 @@ class GameRound(entries: List<WordEntry>, random: Random = Random.Default) {
         return current
     }
 
+    /** How many words the player has answered so far. */
+    val answeredCount: Int get() = results.size
+
     /**
-     * Ends the round. Only words the player answered are listed: a word still on screen when
-     * the time runs out is neither guessed nor failed, so it is left out.
+     * Ends the round. A word still on screen when the time runs out (or the round is left) counts
+     * as not guessed; the results screen lets the players fix it if they got it right.
      */
-    fun finish(): List<WordResult> = results.toList()
+    fun finish(): List<WordResult> {
+        val word = current
+        if (word != null && !answered) {
+            results += WordResult(word, guessed = false)
+            answered = true
+        }
+        return results.toList()
+    }
 }

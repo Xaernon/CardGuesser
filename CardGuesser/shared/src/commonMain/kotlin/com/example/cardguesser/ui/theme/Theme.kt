@@ -61,46 +61,6 @@ object Palettes {
         textMuted = Color(0xFF9A94C6),
     )
 
-    val Sky = Palette(
-        id = "sky",
-        name = "Sky",
-        background = Color(0xFF0F1E3D),
-        surface = Color(0xFF1A2F5C),
-        surfaceHigh = Color(0xFF26417D),
-        accent = Color(0xFF7CC4FF),
-        onAccent = Color(0xFF0D1B36),
-        textMuted = Color(0xFF8AA0C8),
-    )
-    val Coral = Palette(
-        id = "coral",
-        name = "Coral",
-        background = Color(0xFF171A3B),
-        surface = Color(0xFF242958),
-        surfaceHigh = Color(0xFF333975),
-        accent = Color(0xFFFF8E78),
-        onAccent = Color(0xFF231A33),
-        textMuted = Color(0xFF9497C2),
-    )
-    val Lime = Palette(
-        id = "lime",
-        name = "Lime",
-        background = Color(0xFF101F38),
-        surface = Color(0xFF1B3154),
-        surfaceHigh = Color(0xFF274472),
-        accent = Color(0xFFC6E76F),
-        onAccent = Color(0xFF14233A),
-        textMuted = Color(0xFF8CA2BF),
-    )
-    val Lavender = Palette(
-        id = "lavender",
-        name = "Lavender",
-        background = Color(0xFF16173F),
-        surface = Color(0xFF23255F),
-        surfaceHigh = Color(0xFF32357F),
-        accent = Color(0xFFC4A8FF),
-        onAccent = Color(0xFF1C1840),
-        textMuted = Color(0xFF9796C8),
-    )
 
     // Not blue: warm, green and neutral themes
     val Forest = Palette(
@@ -112,16 +72,6 @@ object Palettes {
         accent = Color(0xFFF2C14E),
         onAccent = Color(0xFF10261E),
         textMuted = Color(0xFF8FB3A4),
-    )
-    val Ember = Palette(
-        id = "ember",
-        name = "Ember",
-        background = Color(0xFF241713),
-        surface = Color(0xFF382520),
-        surfaceHigh = Color(0xFF4B3129),
-        accent = Color(0xFFFF8A4C),
-        onAccent = Color(0xFF2A1710),
-        textMuted = Color(0xFFB59C90),
     )
     val Berry = Palette(
         id = "berry",
@@ -163,16 +113,6 @@ object Palettes {
         onAccent = Color(0xFF1A2312),
         textMuted = Color(0xFFA2AD8E),
     )
-    val Sunset = Palette(
-        id = "sunset",
-        name = "Sunset",
-        background = Color(0xFF2A1A2E),
-        surface = Color(0xFF3E2742),
-        surfaceHigh = Color(0xFF533457),
-        accent = Color(0xFFFFA552),
-        onAccent = Color(0xFF2A1A20),
-        textMuted = Color(0xFFB9A0BC),
-    )
     val Graphite = Palette(
         id = "graphite",
         name = "Graphite",
@@ -184,13 +124,54 @@ object Palettes {
         textMuted = Color(0xFF9C9FA8),
     )
 
+    // Christmas: each one also draws its own decorations (see ChristmasDecorations.kt)
+    val Sapin = Palette(
+        id = "sapin",
+        name = "Pine",
+        background = Color(0xFF0E2418),
+        surface = Color(0xFF1A3826),
+        surfaceHigh = Color(0xFF264D35),
+        accent = Color(0xFFE8474F),
+        onAccent = Color.White,
+        textMuted = Color(0xFF9DBBA6),
+    )
+    val NoelRouge = Palette(
+        id = "noel_rouge",
+        name = "Christmas Red",
+        background = Color(0xFF3B0F16),
+        surface = Color(0xFF561A22),
+        surfaceHigh = Color(0xFF702530),
+        accent = Color(0xFFF2C14E),
+        onAccent = Color(0xFF3B0F16),
+        textMuted = Color(0xFFD2A3A8),
+    )
+    val PainEpices = Palette(
+        id = "pain_epices",
+        name = "Gingerbread",
+        background = Color(0xFF2A1A10),
+        surface = Color(0xFF3E2918),
+        surfaceHigh = Color(0xFF553820),
+        accent = Color(0xFFF7EBD3),
+        onAccent = Color(0xFF2A1A10),
+        textMuted = Color(0xFFBFA58C),
+    )
+
     val all = listOf(
-        Midnight, Lagoon, Grape, Sky, Coral, Lime, Lavender,
-        Forest, Ember, Berry, Wine, Mocha, Matcha, Sunset, Graphite,
+        Midnight, Lagoon, Grape, Forest, Berry, Wine, Mocha, Matcha, Graphite,
+        Sapin, NoelRouge, PainEpices,
     )
     val default = Midnight
 
-    fun byId(id: String): Palette = all.firstOrNull { it.id == id } ?: default
+    // Themes removed for looking too much like another one: people who had them get the closest one left.
+    private val replaced = mapOf(
+        "sky" to "midnight", "coral" to "grape", "lime" to "matcha",
+        "lavender" to "grape", "ember" to "mocha", "sunset" to "berry",
+    )
+
+    fun byId(id: String): Palette {
+        val current = replaced[id] ?: id
+        return all.firstOrNull { it.id == current } ?: default
+    }
 }
 
 enum class AppFont(val id: String, val label: String) {

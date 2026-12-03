@@ -67,3 +67,12 @@ expect fun applyAppLanguage(code: String)
  * flashes included. Only the web does anything with it; native apps draw edge to edge.
  */
 expect fun setPageBackground(argb: Int)
+
+/** "android", "ios" or "web": sent with word reports. */
+expect val platformName: String
+
+/**
+ * The phone's (or browser's) own language as set by its owner, e.g. "fr-BE" or "fr", whatever
+ * language the game is played in. Empty when unknown.
+ */
+expect fun deviceLanguage(): String

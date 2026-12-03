@@ -119,6 +119,12 @@ actual fun applyAppLanguage(code: String) = jsSetLanguage(code)
 
 private fun jsPageBackground(css: String): Unit = js("window.cardGuesser.pageBackground(css)")
 
+actual val platformName: String = "web"
+
+private fun jsDeviceLanguage(): String = js("window.cardGuesser.deviceLanguage()")
+
+actual fun deviceLanguage(): String = jsDeviceLanguage()
+
 actual fun setPageBackground(argb: Int) {
     // #rrggbb of the opaque colour
     jsPageBackground("#" + (argb and 0xFFFFFF).toString(16).padStart(6, '0'))

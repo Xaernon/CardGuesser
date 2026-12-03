@@ -52,6 +52,7 @@
         var proto = Object.getOwnPropertyDescriptor(Navigator.prototype, prop);
         var own = Object.getOwnPropertyDescriptor(navigator, prop);
         var fallback = navigator[prop];
+        if (prop === 'language') window.__cardGuesserDeviceLanguage = fallback || '';
         function original(self) {
             if (own && own.get) return own.get.call(self);
             if (own && 'value' in own) return own.value;
@@ -231,6 +232,10 @@ window.cardGuesser = (function () {
     }
 
     return {
+        /** The browser's own language, before the game overrides navigator.language. */
+        deviceLanguage: function () {
+            return window.__cardGuesserDeviceLanguage || '';
+        },
         /** +1 when the screen faces the sky, -1 when it faces the floor. */
         tilt: function () {
             return keyZ ? keyZ : sensorZ;
