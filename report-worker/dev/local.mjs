@@ -21,6 +21,9 @@ class Stmt {
 }
 const env = {
   ADMIN_KEY: process.env.CG_ADMIN_KEY || "local-test-admin-key-0123456789",
+  // notifications, same names as the Worker's secrets (unset = off)
+  ...Object.fromEntries(["RESEND_API_KEY", "NOTIFY_EMAIL", "NOTIFY_FROM", "NTFY_TOPIC", "NTFY_SERVER", "DISCORD_WEBHOOK"]
+    .filter(k => process.env[k]).map(k => [k, process.env[k]])),
   DB: {
     prepare: sql => new Stmt(sql),
     batch: async stmts => Promise.all(stmts.map(s => s.run())),
@@ -37,7 +40,7 @@ createServer(async (req, res) => {
   const request = new Request(`http://localhost:${port}${req.url}`, {
     method: req.method, headers, body: ["GET", "HEAD"].includes(req.method) ? undefined : body,
   });
-  const response = await worker.fetch(request, env);
+  const response = await worker.fetch(request, env, { waitUntil: p => p });
   res.writeHead(response.status, Object.fromEntries(response.headers));
   res.end(Buffer.from(await response.arrayBuffer()));
   console.log(req.method, req.url, response.status);

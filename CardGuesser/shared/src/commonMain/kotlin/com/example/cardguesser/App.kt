@@ -68,8 +68,13 @@ fun App() {
     var categories by remember { mutableStateOf<List<Category>>(emptyList()) }
     var screen by remember { mutableStateOf<Screen>(Screen.Categories) }
 
-    // Words differ per language, so the list is reloaded when the language changes.
-    LaunchedEffect(settings.language) { categories = CategoryRepository.load(settings.language) }
+    // Words differ per language, so the list is reloaded when the language changes. The newest list on
+    // the device shows at once; then a newer one published from the studio is downloaded, if there is one.
+    // A round already started keeps its own category, so swapping the list never changes it mid-game.
+    LaunchedEffect(settings.language) {
+        categories = CategoryRepository.load(settings.language, store)
+        CategoryRepository.refresh(settings.language, store)?.let { categories = it }
+    }
 
     LandscapeMode(screen.landscape)
     // Held here rather than in each screen: screens overlap briefly while they cross-fade, so a

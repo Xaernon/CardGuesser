@@ -8,12 +8,20 @@ app ──POST /report──▶ Worker ──▶ D1 (reports)
 studio/server.py ──GET /reports, DELETE /reports/:id (admin key)──▶ Worker
 ```
 
+## Word lists (updates without a new app)
+
+The studio's **Publish** button exports a language and uploads it here (admin key needed). At every launch the
+app asks `GET /words/<lang>?since=<its newest list>`; it downloads the list only if it's newer, keeps it on the
+device, and uses it from then on. Offline, or before anything is published, the list built into the app is used.
+Every export stamps the list with an `updated` time, so a newer app build never goes back to an older download.
+
 ## What is stored
 
 Category, the reported words with a reason each, the optional comment (200 characters max), the game's
 language, the phone's language (two letters, no region), the platform and the app version.
 No IP address, no device id, no account. Reports are deleted when you click **Done** in the studio,
-and automatically after 90 days.
+and automatically after 90 days. If you turn on notifications, the category, words, reasons and comment of
+new reports also go to the service you chose (Resend, ntfy or Discord).
 
 ## Security
 
@@ -81,6 +89,56 @@ Run these from this folder (`C:\CardGuesser\report-worker`):
 
 7. In the studio, open **Keys** and fill in *Word reports: the Worker's address* (the address from step 5)
    and *Word reports: the ADMIN_KEY* (the key from step 4). The **Reports** button then lists them.
+
+## Notifications (optional)
+
+The Worker can ping you when reports come in, so you don't have to open the studio to check. Pick one or
+more; each is a Worker secret, and the ones you don't set stay off. The first report pings right away; any that
+follow within 30 minutes are grouped into one ping (the Worker checks every 30 minutes). Each ping lists the
+category, the words with their reasons and the comment, and nothing else.
+
+**If you already deployed the Worker**, first add the small table it needs, then deploy (also turns on the 30-minute check):
+
+```powershell
+npx wrangler d1 execute cardguesser-reports --remote --file=schema.sql
+```
+
+```powershell
+npx wrangler deploy
+```
+
+**Email** (Resend, free up to 3,000 a month). Sign up at https://resend.com with the address that should get
+the emails, create an API key (*API Keys* → *Create*, "Sending access" is enough), then:
+
+```powershell
+npx wrangler secret put RESEND_API_KEY
+```
+
+```powershell
+npx wrangler secret put NOTIFY_EMAIL
+```
+
+(the second one asks for your address). Without a domain of your own, Resend only delivers to the address of
+your Resend account, which is all this needs. The emails come from `onboarding@resend.dev`; the first one may
+land in spam, so mark it as not spam.
+
+**Phone notification** (ntfy, free, no account). Install the ntfy app (Android / iOS), subscribe to a topic name
+nobody could guess (anyone who knows the name can read it), for example `cardguesser-` followed by random
+letters, and give the Worker the same name:
+
+```powershell
+npx wrangler secret put NTFY_TOPIC
+```
+
+**Discord.** In a server of yours: channel settings → *Integrations* → *Webhooks* → *New Webhook* → *Copy
+Webhook URL*, then:
+
+```powershell
+npx wrangler secret put DISCORD_WEBHOOK
+```
+
+Secrets take effect immediately, no deploy needed. To check: studio → **Reports** → **Test notification**.
+Turn one off with `npx wrangler secret delete <NAME>`.
 
 ## Later
 

@@ -4,13 +4,20 @@
  *   POST   /report          public: the app sends one report (a few words with a reason each)
  *   GET    /reports         admin:  list stored reports            (?lang=fr&limit=200)
  *   DELETE /reports/:id     admin:  remove one ("done" in the studio)
+ *   GET    /words/:lang     public: the published word list (?since=<updated> answers 204 if it isn't newer)
+ *   PUT    /words/:lang     admin:  publish a word list from the studio
  *   GET    /limits          admin:  how many connections are blocked by the rate limit right now
  *   DELETE /limits          admin:  reset the rate limits (unblocks everyone)
+ *   POST   /notify-test     admin:  send a test notification now
  *
  * Admin calls need "Authorization: Bearer <ADMIN_KEY>" (a Worker secret, never in the app).
  * Nothing that identifies a player is stored: no IP, no device id. Rate limiting keys on a hash of
  * the IP with a secret that changes every day, so the hashes can't be matched to an IP or across days.
  * Reports are deleted after RETENTION_DAYS by the daily cron.
+ *
+ * New reports can ping you (see notify()): an email through Resend, a phone notification through ntfy,
+ * or a Discord message, whichever secrets are set. At most one ping per NOTIFY_EVERY_MIN; reports that
+ * arrive in between go out together on the next ping (a cron checks every 30 minutes).
  */
 
 const MAX_BODY = 8 * 1024;           // bytes; a full report is well under 4 KB
@@ -21,6 +28,10 @@ const MAX_CATEGORY = 80;
 const PER_IP_PER_HOUR = 300;        // generous for now; lower it once real use is known
 const ALL_PER_DAY = 2000;            // cap on everyone together, so a flood can't fill the database
 const RETENTION_DAYS = 90;
+const MAX_WORDS_FILE = 1_800_000;    // bytes; D1 rows top out at 2 MB, the lists are ~350 KB
+const NOTIFY_EVERY_MIN = 30;         // at most one ping this often; the rest are grouped into the next one
+const NOTIFY_LIST = 15;              // reports spelled out in one ping (the count covers all of them)
+const DAILY_CRON = "17 3 * * *";
 
 const REASONS = new Set(["name", "picture", "obscure", "category", "offensive", "other"]);
 const PLATFORMS = new Set(["android", "ios", "web"]);
@@ -28,12 +39,17 @@ const TOP_KEYS = new Set(["v", "category", "categoryName", "gameLanguage", "devi
 const WORD_KEYS = new Set(["name", "reason"]);
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
       if (url.pathname === "/report") {
         if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }));
-        if (request.method === "POST") return cors(await submit(request, env));
+        if (request.method === "POST") {
+          const response = await submit(request, env);
+          // ping after answering, so the player never waits on the email/notification service
+          if (response.status === 201) later(ctx, notify(env, { quiet: true }));
+          return cors(response);
+        }
         return cors(json({ error: "method not allowed" }, 405));
       }
       if (url.pathname === "/reports" || url.pathname.startsWith("/reports/")) {
@@ -42,6 +58,21 @@ export default {
         const id = url.pathname.match(/^\/reports\/(\d{1,12})$/)?.[1];
         if (request.method === "DELETE" && id) return remove(Number(id), env);
         return json({ error: "not found" }, 404);
+      }
+      const wordsLang = url.pathname.match(/^\/words\/([a-z]{2})$/)?.[1];
+      if (wordsLang) {
+        if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }), "GET");
+        if (request.method === "GET") return cors(await getWords(wordsLang, url, env), "GET");
+        if (request.method === "PUT") {
+          if (!(await isAdmin(request, env))) return json({ error: "unauthorized" }, 401);
+          return putWords(wordsLang, request, env);
+        }
+        return json({ error: "method not allowed" }, 405);
+      }
+      if (url.pathname === "/notify-test") {  // admin: sends a test ping now, to check the setup
+        if (!(await isAdmin(request, env))) return json({ error: "unauthorized" }, 401);
+        if (request.method !== "POST") return json({ error: "method not allowed" }, 405);
+        return json(await notify(env, { test: true }));
       }
       if (url.pathname === "/limits") {
         if (!(await isAdmin(request, env))) return json({ error: "unauthorized" }, 401);
@@ -57,8 +88,120 @@ export default {
   },
 
   async scheduled(event, env) {
-    await cleanUp(env);
+    if (!event.cron || event.cron === DAILY_CRON) await cleanUp(env);
+    await notify(env, { quiet: false });  // reports grouped since the last ping
   },
+};
+
+function later(ctx, promise) {
+  const safe = promise.catch(e => console.error("notify", e));
+  if (ctx?.waitUntil) ctx.waitUntil(safe);
+  return safe;
+}
+
+// ------------------------------------------------------------------ notifications
+/** Which ways to ping are set up (each needs its secrets). */
+function channels(env) {
+  const out = [];
+  if (env.RESEND_API_KEY && env.NOTIFY_EMAIL) out.push("email");
+  if (env.NTFY_TOPIC) out.push("ntfy");
+  if (env.DISCORD_WEBHOOK) out.push("discord");
+  return out;
+}
+
+async function getMeta(env, key) {
+  const row = await env.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(key).first();
+  return row ? Number(row.value) || 0 : 0;
+}
+
+function setMeta(env, key, value) {
+  return env.DB.prepare(
+    "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+  ).bind(key, String(value)).run();
+}
+
+/**
+ * Pings about reports not pinged yet. quiet: skip if the last ping was under NOTIFY_EVERY_MIN ago
+ * (the cron sends those later, grouped). test: send a sample ping whatever is pending.
+ * Returns what happened, for /notify-test.
+ */
+export async function notify(env, { quiet = false, test = false } = {}) {
+  const ways = channels(env);
+  if (!ways.length) return { sent: false, reason: "no notification set up (see README: Notifications)" };
+
+  const lastId = await getMeta(env, "notified_id");
+  const lastAt = await getMeta(env, "notified_at");
+  const now = Date.now();
+  let reports = [], total = 0, top = lastId;
+  if (!test) {
+    if (quiet && now - lastAt < NOTIFY_EVERY_MIN * 60_000) return { sent: false, reason: "pinged recently" };
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(id) AS top FROM reports WHERE id > ?").bind(lastId).first();
+    total = count?.n ?? 0;
+    if (!total) return { sent: false, reason: "nothing new" };
+    // claim this batch first, so two requests at once don't both ping (only the one that moves notified_at sends)
+    const claim = await env.DB.prepare(
+      "INSERT INTO meta (key, value) VALUES ('notified_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value = ?",
+    ).bind(String(now), String(lastAt)).run();
+    if (!claim.meta?.changes) return { sent: false, reason: "another request is pinging" };
+    const { results } = await env.DB.prepare(
+      "SELECT id, category, category_name, game_lang, platform, words, comment FROM reports WHERE id > ? ORDER BY id LIMIT ?",
+    ).bind(lastId, NOTIFY_LIST).all();
+    reports = results;
+    top = count.top;
+  } else {
+    reports = [{ id: 0, category: "test", category_name: "Test", game_lang: "en", platform: "web",
+                 words: JSON.stringify([{ name: "Example word", reason: "picture" }]), comment: "This is a test ping." }];
+    total = 1;
+  }
+
+  const message = describe(reports, total, test);
+  const results = await Promise.allSettled(ways.map(w => SENDERS[w](env, message)));
+  const failed = results.map((r, i) => r.status === "rejected" ? `${ways[i]}: ${r.reason?.message || r.reason}` : null).filter(Boolean);
+  if (failed.length) console.error("notify failed", failed);
+  const ok = failed.length < ways.length;
+  if (!test) {
+    if (ok) await setMeta(env, "notified_id", top);
+    else await setMeta(env, "notified_at", lastAt);  // nothing went out: let the next try go ahead
+  }
+  return { sent: ok, channels: ways, failed, reports: total };
+}
+
+const REASON_TEXT = { name: "wrong name", picture: "bad picture", obscure: "too obscure", category: "wrong category",
+                      offensive: "offensive", other: "other" };
+
+/** Plain text only: the words and comments were typed by players. */
+function describe(reports, total, test) {
+  const title = test ? "CardGuesser: test notification"
+    : `CardGuesser: ${total} new word report${total === 1 ? "" : "s"}`;
+  const lines = reports.map(r => {
+    const words = safeParse(r.words).map(w => `${w.name} (${REASON_TEXT[w.reason] || w.reason})`).join(", ");
+    const where = `${r.category_name || r.category} [${r.game_lang}, ${r.platform}]`;
+    return `• ${where}: ${words}` + (r.comment ? `\n  “${r.comment}”` : "");
+  });
+  if (total > reports.length) lines.push(`…and ${total - reports.length} more.`);
+  lines.push("", "Open the studio's Reports window to review them.");
+  return { title, text: lines.join("\n") };
+}
+
+async function post(url, body, headers = {}) {
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+}
+
+const SENDERS = {
+  // Resend (resend.com): without your own domain it sends from onboarding@resend.dev to your account's address
+  email: (env, m) => post("https://api.resend.com/emails", {
+    from: env.NOTIFY_FROM || "CardGuesser <onboarding@resend.dev>",
+    to: [env.NOTIFY_EMAIL], subject: m.title, text: m.text,
+  }, { authorization: `Bearer ${env.RESEND_API_KEY}` }),
+  // ntfy (ntfy.sh): a push notification on your phone. Topics are public, so the topic name is the secret.
+  ntfy: (env, m) => post((env.NTFY_SERVER || "https://ntfy.sh").replace(/\/$/, ""), {
+    topic: env.NTFY_TOPIC, title: m.title, message: m.text.slice(0, 3900), tags: ["triangular_flag_on_post"],
+  }),
+  // Discord: a channel webhook. Mentions are switched off, so a comment can't ping @everyone.
+  discord: (env, m) => post(env.DISCORD_WEBHOOK, {
+    content: `**${m.title}**\n${m.text}`.slice(0, 1990), allowed_mentions: { parse: [] },
+  }),
 };
 
 // ------------------------------------------------------------------ public: submit a report
@@ -223,6 +366,35 @@ async function remove(id, env) {
   return json({ ok: true, deleted: r.meta?.changes ?? 0 });
 }
 
+// ------------------------------------------------------------------ word lists
+async function getWords(lang, url, env) {
+  const row = await env.DB.prepare("SELECT updated, body FROM words WHERE lang = ?").bind(lang).first();
+  if (!row) return new Response(null, { status: 204 });
+  const since = Number(url.searchParams.get("since") || 0);
+  if (Number.isFinite(since) && row.updated <= since) return new Response(null, { status: 204 });  // the app is up to date
+  return new Response(row.body, {
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+  });
+}
+
+async function putWords(lang, request, env) {
+  const text = await readCapped(request, MAX_WORDS_FILE);
+  if (text === null) return json({ error: "word list too large" }, 413);
+  let file;
+  try { file = JSON.parse(text); } catch { return json({ error: "invalid JSON" }, 400); }
+  if (!file || typeof file !== "object" || file.language !== lang || !Array.isArray(file.categories) || !file.categories.length) {
+    return json({ error: "not a word list for this language" }, 400);
+  }
+  if (!Number.isSafeInteger(file.updated) || file.updated <= 0) return json({ error: "the list has no \"updated\" time; export it again" }, 400);
+  const body = JSON.stringify(file);
+  await env.DB.prepare(
+    `INSERT INTO words (lang, updated, body, published) VALUES (?, ?, ?, ?)
+     ON CONFLICT(lang) DO UPDATE SET updated = excluded.updated, body = excluded.body, published = excluded.published`,
+  ).bind(lang, file.updated, body, Date.now()).run();
+  const words = file.categories.reduce((n, c) => n + (Array.isArray(c.entries) ? c.entries.length : 0), 0);
+  return json({ ok: true, lang, updated: file.updated, categories: file.categories.length, words, bytes: body.length });
+}
+
 // Players can't be told apart (only daily hashes are kept), so unblocking resets the counters for everyone.
 async function limits(env) {
   const now = new Date().toISOString();
@@ -262,11 +434,11 @@ function json(body, status = 200) {
   });
 }
 
-/** Only /report is opened to browsers on other sites (the web version of the game). */
-function cors(response) {
+/** Only /report and GET /words are opened to browsers on other sites (the web version of the game). */
+function cors(response, methods = "POST") {
   const r = new Response(response.body, response);
   r.headers.set("access-control-allow-origin", "*");
-  r.headers.set("access-control-allow-methods", "POST, OPTIONS");
+  r.headers.set("access-control-allow-methods", methods + ", OPTIONS");
   r.headers.set("access-control-allow-headers", "content-type");
   r.headers.set("access-control-max-age", "86400");
   return r;

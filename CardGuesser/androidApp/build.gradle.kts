@@ -27,8 +27,8 @@ android {
         applicationId = "com.example.cardguesser"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
     packaging {
         resources {
@@ -37,6 +37,9 @@ android {
     }
     buildTypes {
         release {
+            // TEMPORARY: signed with this PC's debug key so the APK can be shared and installed.
+            // Before a Play Store release, create a real upload key and sign with that instead.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

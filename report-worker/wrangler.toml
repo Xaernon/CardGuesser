@@ -9,8 +9,10 @@ binding = "DB"
 database_name = "cardguesser-reports"
 database_id = "fb003105-cbfa-4ba6-adf4-57cb2f32e892"
 
-# Once a day: delete reports older than 90 days and old rate-limit counters
+# Once a day: delete reports older than 90 days and old rate-limit counters.
+# Every 30 minutes: send the notification for reports that came in since the last one (if set up).
 [triggers]
-crons = ["17 3 * * *"]
+crons = ["17 3 * * *", "*/30 * * * *"]
 
 # ADMIN_KEY is a secret, set with: npx wrangler secret put ADMIN_KEY
+# Optional notifications, also secrets (see README): RESEND_API_KEY + NOTIFY_EMAIL, NTFY_TOPIC, DISCORD_WEBHOOK

@@ -7,6 +7,8 @@ import kotlinx.serialization.Serializable
 data class WordFile(
     val version: Int = 1,
     val language: String = "en",
+    /** When the studio exported this list (ms since 1970); the newest of the built-in and downloaded lists wins. */
+    val updated: Long = 0,
     val categories: List<Category> = emptyList(),
 )
 
@@ -32,6 +34,10 @@ data class WordEntry(
     val difficulty: String = "",
     /** Other names for the same thing, shown small under the main one (e.g. "Enen no Shouboutai" for Fire Force). */
     val aliases: List<String> = emptyList(),
+    /** For artists: their best-known songs, shown small under the name ("Get Lucky · One More Time"). */
+    val hits: List<String> = emptyList(),
+    /** For songs: who sings it, shown small under the title ("Queen" under Bohemian Rhapsody). */
+    val by: String = "",
 ) {
     /** The image URL, or null when the entry has none. */
     val image: String? get() = imageUrl?.trim()?.takeIf { it.isNotEmpty() }

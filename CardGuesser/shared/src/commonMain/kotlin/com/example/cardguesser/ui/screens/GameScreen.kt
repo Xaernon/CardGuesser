@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -295,11 +296,13 @@ private fun WordText(entry: WordEntry, modifier: Modifier) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        // Other names for the same thing (Enen no Shouboutai under Fire Force), small and quiet
-        if (entry.aliases.isNotEmpty()) {
+        // Other names for the same thing (Enen no Shouboutai under Fire Force), and for a song its artist,
+        // small and quiet
+        val under = (listOfNotNull(entry.by.trim().takeIf { it.isNotEmpty() }) + entry.aliases)
+        if (under.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             BasicText(
-                text = entry.aliases.joinToString(" · "),
+                text = under.joinToString(" · "),
                 style = TextStyle(
                     fontFamily = LocalFontFamily.current,
                     fontWeight = FontWeight.SemiBold,
@@ -307,6 +310,23 @@ private fun WordText(entry: WordEntry, modifier: Modifier) {
                     color = palette.textMuted,
                     textAlign = TextAlign.Center,
                     fontSize = 22.sp,
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        // An artist's best-known songs (Get Lucky · One More Time under Daft Punk), a hint for whoever describes
+        if (entry.hits.isNotEmpty()) {
+            Spacer(Modifier.height(if (under.isEmpty()) 8.dp else 4.dp))
+            BasicText(
+                text = entry.hits.take(3).joinToString(" · ") { "“$it”" },
+                style = TextStyle(
+                    fontFamily = LocalFontFamily.current,
+                    fontWeight = FontWeight.Medium,
+                    fontStyle = FontStyle.Italic,
+                    color = palette.textMuted,
+                    textAlign = TextAlign.Center,
+                    fontSize = 19.sp,
                 ),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

@@ -20,3 +20,17 @@ CREATE TABLE IF NOT EXISTS rate (
   day   TEXT NOT NULL,
   count INTEGER NOT NULL
 );
+
+-- Word lists published from the studio, one row per language. The app downloads a newer one at launch.
+CREATE TABLE IF NOT EXISTS words (
+  lang       TEXT PRIMARY KEY,           -- "en", "fr"
+  updated    INTEGER NOT NULL,           -- the list's "updated" value (ms), set when the studio exported it
+  body       TEXT NOT NULL,              -- the words_<lang>.json file, minified
+  published  INTEGER NOT NULL            -- ms
+);
+
+-- Small settings the Worker keeps for itself: which report was last notified, and when.
+CREATE TABLE IF NOT EXISTS meta (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

@@ -3,8 +3,8 @@ package com.example.cardguesser.report
 import com.example.cardguesser.platform.SettingsStore
 import com.example.cardguesser.platform.deviceLanguage
 import com.example.cardguesser.platform.platformName
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.HttpTimeout
+import com.example.cardguesser.net.SERVER_URL
+import com.example.cardguesser.net.httpClient
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -13,11 +13,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Where reports go: the Cloudflare Worker in /report-worker. Empty keeps reports queued on the phone. */
-const val REPORT_URL = "https://cardguesser-reports.cardguesser.workers.dev/report"
+/** Where reports go: the Cloudflare Worker in /report-worker (see SERVER_URL). */
+const val REPORT_URL = "$SERVER_URL/report"
 
 /** Sent with reports, so a problem can be traced to a version of the word lists. */
-const val APP_VERSION = "1.0"
+const val APP_VERSION = "1.1"
 
 enum class ReportReason(val id: String) {
     Name("name"),
@@ -101,9 +101,9 @@ class ReportSender(private val store: SettingsStore) {
     }
 
     private suspend fun post(report: WordReport): SendResult {
-        if (REPORT_URL.isBlank()) return SendResult.Queued
+        if (SERVER_URL.isBlank()) return SendResult.Queued
         return try {
-            val status = client.post(REPORT_URL) {
+            val status = httpClient.post(REPORT_URL) {
                 setBody(TextContent(json.encodeToString(WordReport.serializer(), report), ContentType.Application.Json))
             }.status.value
             when {
@@ -131,15 +131,5 @@ class ReportSender(private val store: SettingsStore) {
     private companion object {
         const val KEY_PENDING = "pending_reports"
         const val MAX_QUEUED = 10
-
-        val client by lazy {
-            HttpClient {
-                install(HttpTimeout) {
-                    requestTimeoutMillis = 15_000
-                    connectTimeoutMillis = 10_000
-                }
-                expectSuccess = false
-            }
-        }
     }
 }
