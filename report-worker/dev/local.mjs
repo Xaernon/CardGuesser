@@ -1,6 +1,6 @@
 // Runs the Worker on this computer for testing, with node's built-in SQLite standing in for D1.
 //   node dev/local.mjs            -> http://localhost:8787   (ADMIN_KEY from CG_ADMIN_KEY or a test key)
-// Not used in production; `wrangler deploy` uploads src/index.js only.
+// Not used in production; `wrangler deploy` uploads src/index.js and public/ only.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";

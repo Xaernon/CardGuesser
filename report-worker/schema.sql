@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS rate (
 
 -- Word lists published from the studio, one row per language. The app downloads a newer one at launch.
 CREATE TABLE IF NOT EXISTS words (
-  lang       TEXT PRIMARY KEY,           -- "en", "fr"
+  lang       TEXT PRIMARY KEY,           -- "en", "fr"; long lists go on in "en/2", "en/3"...
   updated    INTEGER NOT NULL,           -- the list's "updated" value (ms), set when the studio exported it
   body       TEXT NOT NULL,              -- the words_<lang>.json file, minified
   published  INTEGER NOT NULL            -- ms

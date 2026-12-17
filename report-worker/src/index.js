@@ -28,7 +28,8 @@ const MAX_CATEGORY = 80;
 const PER_IP_PER_HOUR = 300;        // generous for now; lower it once real use is known
 const ALL_PER_DAY = 2000;            // cap on everyone together, so a flood can't fill the database
 const RETENTION_DAYS = 90;
-const MAX_WORDS_FILE = 1_800_000;    // bytes; D1 rows top out at 2 MB, the lists are ~350 KB
+const MAX_WORDS_FILE = 8_000_000;    // bytes; the lists are ~2 MB
+const WORDS_PIECE = 600_000;         // characters per database row: D1 rows top out at 2 MB, so a list is stored in pieces
 const NOTIFY_EVERY_MIN = 30;         // at most one ping this often; the rest are grouped into the next one
 const NOTIFY_LIST = 15;              // reports spelled out in one ping (the count covers all of them)
 const DAILY_CRON = "17 3 * * *";
@@ -368,13 +369,28 @@ async function remove(id, env) {
 
 // ------------------------------------------------------------------ word lists
 async function getWords(lang, url, env) {
-  const row = await env.DB.prepare("SELECT updated, body FROM words WHERE lang = ?").bind(lang).first();
+  const row = await env.DB.prepare("SELECT updated FROM words WHERE lang = ?").bind(lang).first();
   if (!row) return new Response(null, { status: 204 });
   const since = Number(url.searchParams.get("since") || 0);
   if (Number.isFinite(since) && row.updated <= since) return new Response(null, { status: 204 });  // the app is up to date
-  return new Response(row.body, {
+  // "en" is the first piece, then "en/2", "en/3"... One query, so a publish can't mix two lists.
+  const { results } = await env.DB.prepare("SELECT lang, body FROM words WHERE lang = ? OR lang LIKE ?").bind(lang, `${lang}/%`).all();
+  const order = r => Number(r.lang.split("/")[1] || 1);
+  const body = results.sort((a, b) => order(a) - order(b)).map(r => r.body).join("");
+  return new Response(body, {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
   });
+}
+
+function pieces(text) {
+  const out = [];
+  for (let i = 0; i < text.length;) {
+    let end = Math.min(i + WORDS_PIECE, text.length);
+    if (end < text.length && (text.charCodeAt(end - 1) & 0xfc00) === 0xd800) end--;  // don't cut an emoji in half
+    out.push(text.slice(i, end));
+    i = end;
+  }
+  return out;
 }
 
 async function putWords(lang, request, env) {
@@ -387,10 +403,12 @@ async function putWords(lang, request, env) {
   }
   if (!Number.isSafeInteger(file.updated) || file.updated <= 0) return json({ error: "the list has no \"updated\" time; export it again" }, 400);
   const body = JSON.stringify(file);
-  await env.DB.prepare(
-    `INSERT INTO words (lang, updated, body, published) VALUES (?, ?, ?, ?)
-     ON CONFLICT(lang) DO UPDATE SET updated = excluded.updated, body = excluded.body, published = excluded.published`,
-  ).bind(lang, file.updated, body, Date.now()).run();
+  const now = Date.now();
+  const insert = env.DB.prepare("INSERT INTO words (lang, updated, body, published) VALUES (?, ?, ?, ?)");
+  await env.DB.batch([  // all or nothing
+    env.DB.prepare("DELETE FROM words WHERE lang = ? OR lang LIKE ?").bind(lang, `${lang}/%`),
+    ...pieces(body).map((part, i) => insert.bind(i ? `${lang}/${i + 1}` : lang, file.updated, part, now)),
+  ]);
   const words = file.categories.reduce((n, c) => n + (Array.isArray(c.entries) ? c.entries.length : 0), 0);
   return json({ ok: true, lang, updated: file.updated, categories: file.categories.length, words, bytes: body.length });
 }

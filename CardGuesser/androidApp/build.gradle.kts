@@ -27,8 +27,8 @@ android {
         applicationId = "com.example.cardguesser"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 4
+        versionName = "1.3"
     }
     packaging {
         resources {

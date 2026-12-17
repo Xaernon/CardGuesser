@@ -4,11 +4,14 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -37,9 +40,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,6 +78,57 @@ fun AppText(
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/**
+ * Text that wraps on up to [maxLines] lines when all of it fits that way. When it doesn't (too long, or a word wider
+ * than the space), it goes on one line that scrolls sideways in a loop, so it can always be read whole.
+ */
+@Composable
+fun ScrollingText(
+    text: String,
+    modifier: Modifier = Modifier,
+    size: TextUnit = 16.sp,
+    weight: FontWeight = FontWeight.SemiBold,
+    color: Color = LocalPalette.current.text,
+    maxLines: Int = 1,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+) {
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(
+        fontFamily = LocalFontFamily.current,
+        fontSize = size,
+        fontWeight = weight,
+        fontSynthesis = FontSynthesis.None,
+        lineHeight = lineHeight,
+    )
+    BoxWithConstraints(modifier) {
+        val width = constraints.maxWidth
+        val fits = remember(text, style, width, maxLines, measurer) {
+            val widestWord = text.split(' ').maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
+            widestWord <= width &&
+                !measurer.measure(text, style, maxLines = maxLines, constraints = Constraints(maxWidth = width)).hasVisualOverflow
+        }
+        if (fits) {
+            AppText(text, size = size, weight = weight, color = color, maxLines = maxLines, lineHeight = lineHeight)
+        } else {
+            AppText(
+                text,
+                modifier = Modifier.basicMarquee(
+                    iterations = Int.MAX_VALUE,
+                    initialDelayMillis = 1500,
+                    repeatDelayMillis = 1500,
+                    spacing = MarqueeSpacing(36.dp),
+                    velocity = 32.dp,
+                ),
+                size = size,
+                weight = weight,
+                color = color,
+                maxLines = 1,
+                lineHeight = lineHeight,
+            )
+        }
+    }
 }
 
 /** Click handling with a gentle shrink on press instead of a ripple. */

@@ -155,21 +155,50 @@ actual fun EmojiIcon(emoji: String, size: Dp, modifier: Modifier) {
 }
 
 private var chosenLocale: java.util.Locale? = null
-
-actual fun applyAppLanguage(code: String) {
-    chosenLocale = java.util.Locale.forLanguageTag(code)
-    reapplyAppLanguage()
-}
+private var appContext: Context? = null
 
 /**
- * Android resets the default language to the phone's on every configuration change (rotating into a
- * round, for one), which turned the texts back to English. MainActivity calls this from
- * onConfigurationChanged, before the screens are told about the change, so they keep the game's language.
+ * The interface texts are picked from the process-wide default language, which Android puts back to the
+ * phone's whenever the app's configuration changes (turning into a round, a settings change, coming back
+ * from the background...). Any screen drawn after that came out in the phone's language: the menu, the
+ * categories, the text before a round. So the chosen language is
+ *  - given to Android itself as the app's language (Android 13+), so its own resets use it, and
+ *  - put back after every app-wide change, before the screens redraw (every version).
+ * MainActivity calls this once from onCreate.
  */
+fun installAppLanguage(context: Context) {
+    if (appContext != null) return
+    val app = context.applicationContext
+    appContext = app
+    app.registerComponentCallbacks(object : android.content.ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: android.content.res.Configuration) = reapplyAppLanguage()
+        @Deprecated("Deprecated in Android") override fun onLowMemory() = Unit
+    })
+    chosenLocale?.let(::tellSystem)
+}
+
+actual fun applyAppLanguage(code: String) {
+    val locale = java.util.Locale.forLanguageTag(code)
+    chosenLocale = locale
+    reapplyAppLanguage()
+    tellSystem(locale)
+}
+
+/** Android 13+: the app's own language setting, which the system keeps and applies in its resets. */
+private fun tellSystem(locale: java.util.Locale) {
+    if (android.os.Build.VERSION.SDK_INT < 33) return
+    val manager = appContext?.getSystemService(android.app.LocaleManager::class.java) ?: return
+    val wanted = android.os.LocaleList(locale)
+    if (manager.applicationLocales != wanted) manager.applicationLocales = wanted
+}
+
+/** Puts the game's language back as the default. Also called from MainActivity.onConfigurationChanged. */
 fun reapplyAppLanguage() {
     val locale = chosenLocale ?: return
-    java.util.Locale.setDefault(locale)
-    android.os.LocaleList.setDefault(android.os.LocaleList(locale))
+    if (java.util.Locale.getDefault() != locale) java.util.Locale.setDefault(locale)
+    if (android.os.LocaleList.getDefault() != android.os.LocaleList(locale)) {
+        android.os.LocaleList.setDefault(android.os.LocaleList(locale))
+    }
 }
 
 actual fun setPageBackground(argb: Int) = Unit

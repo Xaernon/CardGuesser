@@ -219,16 +219,32 @@ private fun ResultRow(result: WordResult, onToggle: () -> Unit, onShowImage: () 
             )
         }
         Spacer(Modifier.width(14.dp))
-        AppText(
-            result.entry.name,
-            modifier = Modifier.weight(1f),
-            size = 19.sp,
-            weight = if (guessed) FontWeight.Bold else FontWeight.Normal,
-            color = if (guessed) palette.text else palette.textMuted,
-            maxLines = 2,
-        )
+        Column(Modifier.weight(1f)) {
+            AppText(
+                result.entry.name,
+                size = 19.sp,
+                weight = if (guessed) FontWeight.Bold else FontWeight.Normal,
+                color = if (guessed) palette.text else palette.textMuted,
+                maxLines = 2,
+            )
+            // a song's artist, or an artist's best-known songs, small and light under the name
+            entrySubtitle(result.entry)?.let {
+                AppText(
+                    it,
+                    size = 13.sp,
+                    weight = FontWeight.Medium,
+                    color = palette.textMuted.copy(alpha = if (guessed) 0.85f else 0.6f),
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
+
+/** "Queen" under Bohemian Rhapsody, "“Get Lucky” · “One More Time”" under Daft Punk; null for other words. */
+private fun entrySubtitle(entry: WordEntry): String? =
+    entry.by.trim().takeIf { it.isNotEmpty() }
+        ?: entry.hits.take(3).takeIf { it.isNotEmpty() }?.joinToString(" · ") { "“$it”" }
 
 @Composable
 private fun ImagePopup(entry: WordEntry, onDismiss: () -> Unit) {
@@ -282,6 +298,10 @@ private fun ImagePopup(entry: WordEntry, onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(14.dp))
             AppText(entry.name, size = 24.sp, weight = FontWeight.Bold, align = TextAlign.Center)
+            entrySubtitle(entry)?.let {
+                Spacer(Modifier.height(4.dp))
+                AppText(it, size = 15.sp, weight = FontWeight.Medium, color = palette.textMuted, align = TextAlign.Center, maxLines = 2)
+            }
             Spacer(Modifier.height(4.dp))
         }
     }

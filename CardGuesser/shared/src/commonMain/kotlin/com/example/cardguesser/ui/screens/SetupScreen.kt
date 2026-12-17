@@ -191,7 +191,8 @@ private fun CategoryReminder(category: Category) {
         CategoryBadge(category)
         Spacer(Modifier.width(14.dp))
         Column {
-            AppText(category.name, size = 22.sp, weight = FontWeight.Bold, maxLines = 1)
+            // the whole title, on as many lines as it needs
+            AppText(category.name, size = 22.sp, weight = FontWeight.Bold, lineHeight = 26.sp)
             if (category.description.isNotBlank()) {
                 AppText(category.description, size = 15.sp, color = palette.textMuted, maxLines = 2)
             }

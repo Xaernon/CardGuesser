@@ -45,6 +45,7 @@ import com.example.cardguesser.platform.PlatformBackHandler
 import com.example.cardguesser.ui.components.AppText
 import com.example.cardguesser.ui.components.CircleButton
 import com.example.cardguesser.ui.components.Glyph
+import com.example.cardguesser.ui.components.ScrollingText
 import com.example.cardguesser.ui.components.pressable
 import com.example.cardguesser.ui.theme.LocalPalette
 import com.example.cardguesser.ui.theme.parseHexColor
@@ -126,10 +127,10 @@ private fun CategoryCard(category: Category, onClick: () -> Unit) {
             EmojiIcon(category.icon, if (compact) 21.dp else 28.dp)
         }
         Spacer(Modifier.weight(1f))
-        AppText(category.name, size = if (compact) 18.sp else 21.sp, weight = FontWeight.Bold, maxLines = 2, lineHeight = if (compact) 21.sp else 24.sp)
+        ScrollingText(category.name, size = if (compact) 18.sp else 21.sp, weight = FontWeight.Bold, maxLines = 2, lineHeight = if (compact) 21.sp else 24.sp)
         if (category.description.isNotBlank()) {
             Spacer(Modifier.height(2.dp))
-            AppText(
+            ScrollingText(
                 category.description,
                 size = 14.sp,
                 weight = FontWeight.Medium,

@@ -3,6 +3,10 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
+# Pictures the game shows (brand logos): everything in public/ is served as is, e.g. /logos/nike.webp
+[assets]
+directory = "./public"
+
 # Created with: npx wrangler d1 create cardguesser-reports  (paste the id it prints below)
 [[d1_databases]]
 binding = "DB"

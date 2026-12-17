@@ -15,6 +15,11 @@ app asks `GET /words/<lang>?since=<its newest list>`; it downloads the list only
 device, and uses it from then on. Offline, or before anything is published, the list built into the app is used.
 Every export stamps the list with an `updated` time, so a newer app build never goes back to an older download.
 
+## Pictures
+
+Everything in `public/` is served as is: `public/logos/nike.webp` is at `<address>/logos/nike.webp` (the Brands category
+uses these). `npx wrangler deploy` uploads new or changed pictures. They don't depend on GitHub.
+
 ## What is stored
 
 Category, the reported words with a reason each, the optional comment (200 characters max), the game's
